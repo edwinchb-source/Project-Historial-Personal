@@ -101,9 +101,30 @@ from server.settings import ServerSettings
 
 
 def _remote_address(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
+    """Dirección de origen en la que se apoya el límite de intentos de acceso.
+
+    Solo puede usarse el valor que añade el túnel; los demás los controla quien
+    envía la petición. Cloudflare sobrescribe cf-connecting-ip, y tanto
+    Cloudflare como ngrok agregan la dirección real al FINAL de
+    x-forwarded-for, conservando delante lo que trajera el cliente.
+
+    Tomar el primer elemento dejaba el límite sin efecto: bastaba con anteponer
+    un valor distinto en cada intento para que cada solicitud se contabilizara
+    como un origen nuevo y la fuerza bruta contra el login no se frenara nunca.
+    """
+
+    cloudflare = request.headers.get("cf-connecting-ip", "").strip()
+    if cloudflare:
+        return cloudflare
+
+    reenviadas = [
+        parte.strip()
+        for parte in request.headers.get("x-forwarded-for", "").split(",")
+        if parte.strip()
+    ]
+    if reenviadas:
+        return reenviadas[-1]
+
     return request.client.host if request.client else ""
 
 
