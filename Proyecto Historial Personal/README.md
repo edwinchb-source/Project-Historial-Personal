@@ -65,7 +65,13 @@ Para instalación asistida, empaquetado y despliegue remoto, ver `scripts/` y
 .venv/bin/python -m pytest
 ```
 
-**Estado actual: 148 pruebas pasan, ninguna falla.**
+**Estado actual: 152 pruebas pasan, ninguna falla.**
+
+[`tests/test_puntos_de_entrada.py`](tests/test_puntos_de_entrada.py) importa
+todos los módulos de `models`, `controllers`, `services`, `reports`, `utils` y
+`config`, además de `app_desktop.py` y `server/app.py`. Es una red barata contra
+el tipo de rotura que este proyecto ya sufrió: un módulo que deja de importar y
+nadie se entera porque nada vivo lo referencia.
 
 La suite estuvo mucho tiempo sin poder ejecutarse (pytest no estaba instalado en
 ningún entorno), y en ese periodo acumuló comprobaciones que fijaban el número
