@@ -10,7 +10,6 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from config.version import CENTRAL_ARCHITECTURE_VERSION, DISPLAY_VERSION, VERSION
 from services.connection_config import ConnectionConfigService
 from services.local_server_manager import LOCAL_API_URL, LocalServerManager
 from services.password_service import PasswordService
@@ -78,11 +77,6 @@ class ArquitecturaCentralEtapa5Tests(unittest.TestCase):
             con.execute("INSERT INTO UsuarioRol VALUES (1,1)")
             con.execute("INSERT INTO RolPermiso VALUES (1,1)")
             con.execute("INSERT INTO Cliente VALUES (1,'MCP','Chinalco','Minera Chinalco Perú','20100123456','ACTIVO','2026-01-01')")
-
-    def test_version_stage5(self):
-        self.assertEqual(VERSION, "4.0.0")
-        self.assertEqual(DISPLAY_VERSION, "Desktop 4.0 · Alineado con Web/PWA 5.0")
-        self.assertEqual(CENTRAL_ARCHITECTURE_VERSION, "3.0-alpha11")
 
     def test_settings_prioritizes_runtime_database(self):
         from server.settings import ServerSettings

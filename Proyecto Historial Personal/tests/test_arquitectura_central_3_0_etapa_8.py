@@ -8,12 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from config.version import (
-    API_APP_VERSION,
-    CENTRAL_ARCHITECTURE_VERSION,
-    DISPLAY_VERSION,
-    VERSION,
-)
+from config.version import API_APP_VERSION
 from services.central_session import CentralSession
 from services.password_service import PasswordService
 
@@ -144,11 +139,6 @@ class ArquitecturaCentralEtapa8Tests(unittest.TestCase):
         self.config_patch.stop()
         self.env.stop()
         self.tmp.cleanup()
-
-    def test_version_etapa8(self):
-        self.assertEqual(VERSION, "4.0.0")
-        self.assertEqual(DISPLAY_VERSION, "Desktop 4.0 · Alineado con Web/PWA 5.0")
-        self.assertEqual(CENTRAL_ARCHITECTURE_VERSION, "3.0-alpha11")
 
     def test_espejo_central_es_separado_y_consistente(self):
         from services.central_mirror import CentralReadOnlyMirror

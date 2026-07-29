@@ -8,12 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from config.version import (
-    API_APP_VERSION,
-    CENTRAL_ARCHITECTURE_VERSION,
-    DISPLAY_VERSION,
-    VERSION,
-)
+from config.version import API_APP_VERSION
 from services.central_session import CentralSession
 from services.password_service import PasswordService
 from services.technical_central_gateway import TechnicalCentralGateway
@@ -166,11 +161,6 @@ class ArquitecturaCentralEtapa7Tests(unittest.TestCase):
             item.stop()
         CentralSession.logout()
 
-    def test_version_etapa7(self):
-        self.assertEqual(VERSION, "4.0.0")
-        self.assertEqual(DISPLAY_VERSION, "Desktop 4.0 · Alineado con Web/PWA 5.0")
-        self.assertEqual(CENTRAL_ARCHITECTURE_VERSION, "3.0-alpha11")
-
     def test_gateway_nucleo_operativo_mapea_tuplas_gui(self):
         proyecto = WorkforceCentralGateway.projects()[0]
         colaborador = WorkforceCentralGateway.collaborators()[0]
@@ -178,7 +168,11 @@ class ArquitecturaCentralEtapa7Tests(unittest.TestCase):
         certificacion = WorkforceCentralGateway.certifications()[0]
         self.assertEqual(proyecto[4:6], ("PR-001", "Proyecto central"))
         self.assertEqual(colaborador[1:5], ("12345678", "Ana", "Pérez", "López"))
-        self.assertEqual(experiencia[4], "12345678 - Pérez López Ana")
+        # El DNI y el nombre van en columnas separadas (índices 4 y 5), igual
+        # que en Participacion._SELECT_DETALLADO del modo local. Antes se
+        # enviaban unidos en una sola columna; la interfaz consume ambos modos
+        # con el mismo código, así que las dos rutas deben coincidir.
+        self.assertEqual(experiencia[4:6], ("12345678", "Pérez López Ana"))
         self.assertEqual(certificacion[3:5], ("SOL-4G", "Soldadura 4G"))
 
     def test_gateway_catalogo_tecnico_mapea_tuplas_gui(self):

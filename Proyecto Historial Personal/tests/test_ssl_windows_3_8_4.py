@@ -32,14 +32,5 @@ class TestSslWindowsDesktop384(unittest.TestCase):
         requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
         self.assertIn("truststore>=0.10.4,<1", requirements)
 
-    def test_version_desktop_384(self):
-        version = (ROOT / "config" / "version.py").read_text(encoding="utf-8")
-        self.assertIn('VERSION = "4.0.0"', version)
-        self.assertIn(
-            'DISPLAY_VERSION = "Desktop 4.0 · Alineado con Web/PWA 5.0"',
-            version,
-        )
-
-
 if __name__ == "__main__":
     unittest.main()

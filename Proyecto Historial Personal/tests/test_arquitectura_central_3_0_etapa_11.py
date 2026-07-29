@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from config.version import CENTRAL_ARCHITECTURE_VERSION, DISPLAY_VERSION, VERSION
 from server.remote_security import LoginRateLimiter
 
 try:
@@ -18,11 +17,6 @@ except ImportError:
 
 
 class ArquitecturaCentralEtapa11SourceTests(unittest.TestCase):
-    def test_version_etapa11(self):
-        self.assertEqual(VERSION, "4.0.0")
-        self.assertEqual(DISPLAY_VERSION, "Desktop 4.0 · Alineado con Web/PWA 5.0")
-        self.assertEqual(CENTRAL_ARCHITECTURE_VERSION, "3.0-alpha11")
-
     def test_fuentes_contienen_tunel_y_proteccion(self):
         root = Path(__file__).resolve().parents[1]
         remote = (root / "services" / "remote_access_manager.py").read_text(encoding="utf-8")

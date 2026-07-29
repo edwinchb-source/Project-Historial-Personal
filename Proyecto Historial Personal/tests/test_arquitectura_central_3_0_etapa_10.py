@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from config.version import CENTRAL_ARCHITECTURE_VERSION, DISPLAY_VERSION, VERSION
 from services.password_service import PasswordService
 
 try:
@@ -19,11 +18,6 @@ except ImportError:
 
 
 class ArquitecturaCentralEtapa10SourceTests(unittest.TestCase):
-    def test_version_etapa10(self):
-        self.assertEqual(VERSION, "4.0.0")
-        self.assertEqual(DISPLAY_VERSION, "Desktop 4.0 · Alineado con Web/PWA 5.0")
-        self.assertEqual(CENTRAL_ARCHITECTURE_VERSION, "3.0-alpha11")
-
     def test_fuentes_contienen_control_administrativo(self):
         root = Path(__file__).resolve().parents[1]
         app = (root / "server" / "app.py").read_text(encoding="utf-8")

@@ -65,16 +65,40 @@ Para instalación asistida, empaquetado y despliegue remoto, ver `scripts/` y
 .venv/bin/python -m pytest
 ```
 
-**Estado actual: 150 pruebas pasan y 34 fallan.** Los 34 fallos *no* indican
-defectos del producto: son aserciones que fijan una versión ya superada —del
-tipo `assertEqual(VERSION, "4.0.0")`— dentro de archivos escritos como registro
-de cada entrega (`test_desktop_4_1_2_*`, `test_arquitectura_central_*_etapa_N`).
-Se revisaron uno por uno y ninguno corresponde a una regresión.
+**Estado actual: 148 pruebas pasan, ninguna falla.**
 
-Conviene tenerlo presente al escribir pruebas nuevas: si una prueba fija el
-número de versión del momento, deja de verificar comportamiento en cuanto sube
-la versión, y a partir de ahí solo genera ruido. La suite útil es la que
-describe *qué hace* el sistema, no *en qué entrega* se hizo.
+La suite estuvo mucho tiempo sin poder ejecutarse (pytest no estaba instalado en
+ningún entorno), y en ese periodo acumuló comprobaciones que fijaban el número
+de versión del momento: `assertEqual(VERSION, "4.0.0")` y equivalentes. Esas
+dejan de verificar comportamiento en cuanto sube la versión y solo producen
+ruido, así que se retiraron y se sustituyeron por
+[`tests/test_version_coherente.py`](tests/test_version_coherente.py), que
+comprueba algo que sigue siendo cierto en cualquier versión futura: que
+`config/version.py`, `packaging/version_info.txt`, el `.spec` de PyInstaller y
+el instalador de Windows declaren todos la misma versión, y que
+`API_APP_VERSION` respete el límite de 40 caracteres del servidor.
+
+Al escribir pruebas nuevas conviene tenerlo presente: describa *qué hace* el
+sistema, no *en qué entrega* se hizo.
+
+Un detalle de método que este proyecto ya pagó caro: una prueba que nadie
+ejecuta no protege de nada. `test_despliegue_limpio_3_8_4.py` exigía desde la
+versión 3.8.4 una protección de identidad de dispositivo que nunca llegó a
+implementarse, y el fallo pasó inadvertido durante toda esa etapa porque la
+suite no se corría.
+
+## Identidad de dispositivo
+
+El servidor autoriza equipo por equipo (`MAININ_REQUIRE_APPROVED_DEVICES`). El
+código de dispositivo vive en `conexion_central.json`, dentro del directorio de
+datos del usuario. Si ese archivo llega a otra computadora —al clonar una
+instalación o restaurar un respaldo en otra máquina—, `ConnectionConfigService`
+detecta que el nombre del equipo no coincide y **genera un código nuevo**, de
+modo que dos máquinas no puedan operar bajo una sola identidad aprobada.
+
+La comparación usa el nombre del equipo y no la cadena completa del sistema
+operativo, porque `platform.platform()` cambia con cada actualización menor de
+macOS o Windows y obligaría a volver a aprobar el dispositivo tras cada parche.
 
 ## Datos y privacidad
 

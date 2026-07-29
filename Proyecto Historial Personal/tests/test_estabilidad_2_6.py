@@ -3,7 +3,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config.version import VERSION
 from services.auditoria_operativa import AuditoriaOperativa
 from services.diagnostico_sistema import DiagnosticoSistema
 from services.registro_errores import RegistroErrores
@@ -106,10 +105,6 @@ class Estabilidad26Tests(unittest.TestCase):
             correcto, detalle = verificar_integridad(db)
             self.assertTrue(correcto)
             self.assertEqual(detalle.lower(), "ok")
-
-    def test_version_actual(self):
-        self.assertEqual(VERSION, "4.0.0")
-
 
 if __name__ == "__main__":
     unittest.main()

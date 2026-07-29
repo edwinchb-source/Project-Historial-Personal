@@ -9,7 +9,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from config.version import DISPLAY_VERSION, VERSION
 from services.api_client import MaininApiClient
 from services.connection_config import ConnectionConfig
 from services.ngrok_access_manager import NgrokAccessManager
@@ -36,10 +35,6 @@ class FakeResponse:
 
 
 class AccesoRemotoNgrok382SourceTests(unittest.TestCase):
-    def test_version_desktop_382(self):
-        self.assertEqual(VERSION, "4.0.0")
-        self.assertEqual(DISPLAY_VERSION, "Desktop 4.0 · Alineado con Web/PWA 5.0")
-
     def test_fuentes_ngrok_disponibles(self):
         root = Path(__file__).resolve().parents[1]
         manager = (root / "services" / "ngrok_access_manager.py").read_text(encoding="utf-8")

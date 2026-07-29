@@ -74,12 +74,44 @@ class ConnectionConfigService:
     def _device_code() -> str:
         return f"MAININ-{uuid.uuid4().hex.upper()}"
 
+    @staticmethod
+    def _current_device_name() -> str:
+        return platform.node() or "Equipo sin nombre"
+
+    @staticmethod
+    def _current_operating_system() -> str:
+        return platform.platform()
+
+    @classmethod
+    def _identity_matches_current_device(cls, config: ConnectionConfig) -> bool:
+        """¿El código de dispositivo guardado pertenece a este equipo?
+
+        El servidor autoriza dispositivo por dispositivo. Si un
+        conexion_central.json se copia a otra computadora —al clonar una
+        instalación o al restaurar un respaldo en otra máquina— el código
+        viajaría con el archivo y dos equipos distintos quedarían operando
+        bajo una sola identidad aprobada, que es justo lo que el registro de
+        dispositivos busca impedir.
+
+        Se compara el nombre del equipo y no la cadena completa del sistema
+        operativo: platform.platform() cambia con cada actualización menor de
+        macOS o Windows, y usarla obligaría a volver a aprobar el dispositivo
+        después de cada parche del sistema.
+        """
+
+        guardado = str(config.device_name or "").strip()
+        if not guardado:
+            # Configuración anterior al registro de identidad: no hay nada que
+            # contradiga a este equipo, así que se conserva el código.
+            return True
+        return guardado == cls._current_device_name()
+
     @classmethod
     def default(cls) -> ConnectionConfig:
         return ConnectionConfig(
             device_code=cls._device_code(),
-            device_name=platform.node() or "Equipo sin nombre",
-            operating_system=platform.platform(),
+            device_name=cls._current_device_name(),
+            operating_system=cls._current_operating_system(),
         )
 
     @classmethod
@@ -104,12 +136,15 @@ class ConnectionConfigService:
         config.mode = str(config.mode or MODO_LOCAL).strip().upper()
         if config.mode not in MODOS_VALIDOS:
             config.mode = MODO_LOCAL
-        if not config.device_code:
+        # Una identidad heredada de otra computadora se descarta y se genera
+        # una nueva, que el servidor tendrá que aprobar por separado.
+        if not config.device_code or not cls._identity_matches_current_device(config):
             config.device_code = cls._device_code()
-        if not config.device_name:
-            config.device_name = platform.node() or "Equipo sin nombre"
-        if not config.operating_system:
-            config.operating_system = platform.platform()
+
+        # El nombre y el sistema operativo describen al equipo que está
+        # ejecutando la aplicación, así que siempre reflejan el estado actual.
+        config.device_name = cls._current_device_name()
+        config.operating_system = cls._current_operating_system()
         config.api_url = cls.normalize_url(config.api_url)
         config.app_version = API_APP_VERSION
         cls.save(config)

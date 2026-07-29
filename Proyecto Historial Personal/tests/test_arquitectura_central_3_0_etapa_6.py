@@ -6,7 +6,6 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from config.version import CENTRAL_ARCHITECTURE_VERSION, DISPLAY_VERSION, VERSION
 from services.local_server_manager import LocalServerManager
 from services.postgresql_local_manager import PostgreSQLLocalManager
 
@@ -28,11 +27,6 @@ class ArquitecturaCentralEtapa6Tests(unittest.TestCase):
     def tearDown(self):
         self.env.stop()
         self.tmp.cleanup()
-
-    def test_version_etapa6(self):
-        self.assertEqual(VERSION, "4.0.0")
-        self.assertEqual(DISPLAY_VERSION, "Desktop 4.0 · Alineado con Web/PWA 5.0")
-        self.assertEqual(CENTRAL_ARCHITECTURE_VERSION, "3.0-alpha11")
 
     def test_env_postgresql_se_lee_sin_exponer_password(self):
         env_file = PostgreSQLLocalManager.env_file()

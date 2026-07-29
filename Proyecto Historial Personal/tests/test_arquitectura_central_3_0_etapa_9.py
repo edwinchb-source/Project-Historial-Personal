@@ -8,7 +8,6 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from config.version import CENTRAL_ARCHITECTURE_VERSION, DISPLAY_VERSION, VERSION
 from services.password_service import PasswordService
 
 try:
@@ -35,11 +34,6 @@ class FakeImportClient:
 
 
 class ArquitecturaCentralEtapa9Tests(unittest.TestCase):
-    def test_version_etapa9(self):
-        self.assertEqual(VERSION, "4.0.0")
-        self.assertEqual(DISPLAY_VERSION, "Desktop 4.0 · Alineado con Web/PWA 5.0")
-        self.assertEqual(CENTRAL_ARCHITECTURE_VERSION, "3.0-alpha11")
-
     def test_modo_remoto_habilita_importacion_central(self):
         from controllers.importacion import ControllerImportacion
         from services.central_session import CentralSession
