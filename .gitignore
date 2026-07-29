@@ -1,0 +1,70 @@
+# ---------------------------------------------------------------------------
+# Datos sensibles y estado local
+# ---------------------------------------------------------------------------
+# Bases de datos con información real de personal. Nunca deben versionarse.
+*.db
+*.sqlite
+*.sqlite3
+*.sqbpro
+
+# Configuración por máquina: código de dispositivo, URL de la API, sistema.
+**/config/conexion_central.json
+
+# Caché del espejo central y respaldos generados en tiempo de ejecución.
+central_cache/
+backups/
+
+# ---------------------------------------------------------------------------
+# Salidas generadas en tiempo de ejecución
+# ---------------------------------------------------------------------------
+exports/
+logs/
+*.log
+
+# ---------------------------------------------------------------------------
+# Artefactos de compilación y distribución
+# ---------------------------------------------------------------------------
+dist/
+build/
+release/
+*.spec.bak
+
+# ---------------------------------------------------------------------------
+# Entornos virtuales
+# ---------------------------------------------------------------------------
+.venv/
+.venv-*/
+.venv_*/
+venv/
+env/
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# ---------------------------------------------------------------------------
+# Copias manuales previas al uso de Git
+# ---------------------------------------------------------------------------
+# Se conservan en disco, pero el historial de versiones ahora lo lleva Git.
+Proyecto Historial Personal - RESPALDO/
+*.respaldo_*
+*_antes_*.db
+
+# ---------------------------------------------------------------------------
+# macOS y Windows
+# ---------------------------------------------------------------------------
+.DS_Store
+Icon?
+Icon
+._*
+Thumbs.db
+desktop.ini

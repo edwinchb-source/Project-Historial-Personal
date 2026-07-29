@@ -1,0 +1,38 @@
+MAININ WORKFORCE PLANNER — INSTALACIÓN EN WINDOWS
+Desktop 4.0 · Cliente multiplataforma alineado con Web/PWA 5.0
+
+REQUISITO
+Python debe estar instalado en la laptop Windows.
+
+INSTALACIÓN
+1. Mantenga esta carpeta completa; no copie archivos por separado.
+2. Haga doble clic en INSTALAR_WINDOWS.bat.
+3. Espere hasta que aparezca el mensaje INSTALACIÓN COMPLETADA.
+4. Presione una tecla para cerrar la ventana.
+5. Haga doble clic en INICIAR_MAININ_WINDOWS.bat.
+
+CONEXIÓN PRECONFIGURADA
+Modo: REMOTO
+API: https://auction-retype-glancing.ngrok-free.dev
+Tiempo de espera: 15 segundos
+
+PRIMER INGRESO
+1. Ingrese con el usuario central asignado a la persona que utilizará la laptop.
+2. La primera solicitud puede indicar DISPOSITIVO PENDIENTE.
+3. En la Mac administradora, abra Administración > Dispositivos.
+4. Actualice la lista, identifique la laptop Windows y autorícela.
+5. Regrese a Windows e inicie sesión nuevamente.
+
+SI CAMBIA EL ENLACE DE NGROK
+1. En la pantalla de acceso, presione Configurar conexión.
+2. Seleccione REMOTO — API central lectura y escritura.
+3. Pegue la nueva dirección HTTPS sin añadir /api/v1/health.
+4. Coloque 15 segundos, pruebe y guarde.
+
+Este paquete configura la laptop como cliente. No instala PostgreSQL ni ngrok.
+La Mac mantiene la base central, la API y el túnel durante esta fase del piloto.
+
+VALIDACIÓN HTTPS EN WINDOWS
+Esta versión utiliza el almacén de certificados de Windows mediante CryptoAPI.
+La verificación SSL permanece activada y es compatible con la inspección HTTPS
+realizada por soluciones corporativas o antivirus confiados por Windows.
