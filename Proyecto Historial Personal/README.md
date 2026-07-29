@@ -114,6 +114,35 @@ configuración por máquina (`config/conexion_central.json`, que incluye el cód
 de dispositivo). Antes de compartir o publicar el repositorio, confirmar con
 `git ls-files | grep -i '\.db$'` que no hay bases incluidas.
 
+## Dónde vive el repositorio
+
+**No lo coloque bajo `~/Desktop` ni `~/Documents`.** Ambas carpetas se
+sincronizan con iCloud Drive, y la sincronización deposita archivos `Icon` de
+cero bytes dentro de `.git/objects` y `.git/refs`. Eso rompe comandos de Git de
+forma intermitente y confusa: `fatal: bad object refs/remotes/Icon?`, o una
+auditoría del historial que falla a medias. Se llegaron a acumular más de 3.800
+de esos archivos. Además iCloud sube el entorno virtual y los artefactos de
+compilación, que son cientos de megabytes sin ningún valor en la nube.
+
+Si reaparecen, `scripts/limpiar_iconos_finder.sh` los elimina de forma segura
+(solo borra archivos `Icon*` de cero bytes; un objeto de Git nunca lo es).
+
+## Historial anterior a Git
+
+Las copias manuales que se guardaban en `backups/` están en la rama huérfana
+`respaldos-historicos`, sin relación con `main`:
+
+```bash
+git show respaldos-historicos:backups/<carpeta>/<archivo>
+```
+
+Son instantáneas parciales —solo los archivos que iban a cambiar en cada
+entrega—, así que sirven para consultar cómo estaba un archivo concreto, no para
+reconstruir el proyecto en una fecha. Las bases de datos que contenían se
+conservan fuera del repositorio, en `respaldos-datos-personal/`.
+
+Ya no hace falta crear carpetas de respaldo manuales: el historial lo lleva Git.
+
 ## Documentación adicional
 
 Los archivos `ARQUITECTURA_CENTRAL_3_0_ETAPA_*.md` y `DESKTOP_*.md` son la
