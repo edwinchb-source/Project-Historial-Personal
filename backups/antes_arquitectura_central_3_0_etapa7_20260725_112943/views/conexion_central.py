@@ -1,0 +1,505 @@
+from __future__ import annotations
+
+import json
+import threading
+from tkinter import ttk
+
+import customtkinter as ctk
+
+from assets.colores import (
+    AZUL_PRINCIPAL,
+    AZUL_SECUNDARIO,
+    FONDO_GENERAL,
+    FONDO_PANEL,
+    GRIS_BORDE,
+    GRIS_OSCURO,
+    GRIS_TEXTO,
+)
+from services.api_client import MaininApiClient
+from services.central_session import CentralSession
+from services.connection_config import ConnectionConfigService
+from services.local_server_manager import LocalServerManager
+from services.postgresql_local_manager import PostgreSQLLocalManager
+from views.components.mensaje import Mensaje
+from views.configuracion_conexion import ConfiguracionConexionDialog
+
+
+class ConexionCentralView(ctk.CTkFrame):
+    def __init__(self, master):
+        super().__init__(master, fg_color=FONDO_GENERAL, corner_radius=0)
+        self.dispositivo_seleccionado = ""
+        self._operacion_local_en_curso = False
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(2, weight=1)
+        self._crear_interfaz()
+        self._actualizar()
+
+    def _crear_interfaz(self):
+        ctk.CTkLabel(
+            self,
+            text="Conexión Central",
+            font=("Arial", 26, "bold"),
+            text_color=GRIS_OSCURO,
+            anchor="w",
+        ).grid(row=0, column=0, sticky="ew", padx=20, pady=(20, 4))
+        ctk.CTkLabel(
+            self,
+            text=(
+                "Controla LOCAL, PRUEBA CENTRAL y REMOTO. La Etapa 6 incorpora PostgreSQL local "
+                "como base central antes de publicar el servicio por internet."
+            ),
+            font=("Arial", 14),
+            text_color=GRIS_TEXTO,
+            anchor="w",
+        ).grid(row=1, column=0, sticky="ew", padx=20, pady=(0, 12))
+
+        self.tabs = ctk.CTkTabview(
+            self,
+            fg_color=FONDO_PANEL,
+            border_width=1,
+            border_color=GRIS_BORDE,
+        )
+        self.tabs.grid(row=2, column=0, sticky="nsew", padx=20, pady=(0, 20))
+        self.tabs.add("Estado")
+        self.tabs.add("Servidor local")
+        self.tabs.add("Dispositivos")
+        self._crear_estado(self.tabs.tab("Estado"))
+        self._crear_servidor_local(self.tabs.tab("Servidor local"))
+        self._crear_dispositivos(self.tabs.tab("Dispositivos"))
+
+    def _crear_estado(self, tab):
+        tab.grid_columnconfigure(0, weight=1)
+        tab.grid_rowconfigure(1, weight=1)
+        acciones = ctk.CTkFrame(tab, fg_color="transparent")
+        acciones.grid(row=0, column=0, sticky="ew", padx=8, pady=8)
+        ctk.CTkButton(
+            acciones,
+            text="Probar API",
+            command=self._probar,
+            fg_color=AZUL_SECUNDARIO,
+        ).pack(side="left", padx=4)
+        ctk.CTkButton(
+            acciones,
+            text="Configurar",
+            command=self._configurar,
+            fg_color=AZUL_PRINCIPAL,
+        ).pack(side="left", padx=4)
+        ctk.CTkButton(
+            acciones,
+            text="Actualizar",
+            command=self._actualizar,
+            fg_color="#607D8B",
+        ).pack(side="left", padx=4)
+        self.detalle = ctk.CTkTextbox(tab, font=("Consolas", 13), wrap="word")
+        self.detalle.grid(row=1, column=0, sticky="nsew", padx=8, pady=(0, 8))
+
+    def _crear_servidor_local(self, tab):
+        tab.grid_columnconfigure(0, weight=1)
+        tab.grid_rowconfigure(2, weight=1)
+
+        ctk.CTkLabel(
+            tab,
+            text=(
+                "Servidor central local: puede usar la copia SQLite de transición o PostgreSQL. "
+                "La API continúa limitada a 127.0.0.1 y no está publicada en internet."
+            ),
+            text_color=GRIS_TEXTO,
+            wraplength=950,
+            justify="left",
+            anchor="w",
+        ).grid(row=0, column=0, sticky="ew", padx=12, pady=(12, 6))
+
+        acciones = ctk.CTkFrame(tab, fg_color="transparent")
+        acciones.grid(row=1, column=0, sticky="ew", padx=8, pady=6)
+        botones = [
+            ("Preparar copia de prueba", self._preparar_base_prueba, "#6A1B9A"),
+            ("Iniciar servidor", self._iniciar_servidor_local, "#2E7D32"),
+            ("Detener servidor", self._detener_servidor_local, "#C62828"),
+            ("Activar PRUEBA CENTRAL", self._activar_prueba_local, AZUL_SECUNDARIO),
+            ("Volver a LOCAL", self._volver_local, "#607D8B"),
+            ("Actualizar estado", self._actualizar_servidor_local, AZUL_PRINCIPAL),
+        ]
+        self.botones_servidor = []
+        for texto, comando, color in botones:
+            boton = ctk.CTkButton(
+                acciones,
+                text=texto,
+                command=comando,
+                fg_color=color,
+                height=36,
+            )
+            boton.pack(side="left", padx=3, pady=3)
+            self.botones_servidor.append(boton)
+
+        self.detalle_servidor = ctk.CTkTextbox(tab, font=("Consolas", 13), wrap="word")
+        self.detalle_servidor.grid(row=2, column=0, sticky="nsew", padx=8, pady=(0, 8))
+
+    def _crear_dispositivos(self, tab):
+        tab.grid_columnconfigure(0, weight=1)
+        tab.grid_rowconfigure(1, weight=1)
+        acciones = ctk.CTkFrame(tab, fg_color="transparent")
+        acciones.grid(row=0, column=0, sticky="ew", padx=8, pady=8)
+        ctk.CTkButton(
+            acciones,
+            text="Actualizar lista",
+            command=self._cargar_dispositivos,
+            fg_color="#607D8B",
+        ).pack(side="left", padx=4)
+        ctk.CTkButton(
+            acciones,
+            text="Autorizar",
+            command=lambda: self._cambiar_estado_dispositivo("AUTORIZADO"),
+            fg_color="#2E7D32",
+        ).pack(side="left", padx=4)
+        ctk.CTkButton(
+            acciones,
+            text="Bloquear",
+            command=lambda: self._cambiar_estado_dispositivo("BLOQUEADO"),
+            fg_color="#C62828",
+        ).pack(side="left", padx=4)
+        ctk.CTkButton(
+            acciones,
+            text="Dejar pendiente",
+            command=lambda: self._cambiar_estado_dispositivo("PENDIENTE"),
+            fg_color="#EF6C00",
+        ).pack(side="left", padx=4)
+
+        columnas = ("codigo", "nombre", "estado", "sistema", "version", "ultimo")
+        self.tabla_dispositivos = ttk.Treeview(tab, columns=columnas, show="headings")
+        titulos = {
+            "codigo": "Código",
+            "nombre": "Equipo",
+            "estado": "Estado",
+            "sistema": "Sistema operativo",
+            "version": "Versión",
+            "ultimo": "Última conexión",
+        }
+        anchos = {
+            "codigo": 260,
+            "nombre": 160,
+            "estado": 110,
+            "sistema": 260,
+            "version": 180,
+            "ultimo": 170,
+        }
+        for col in columnas:
+            self.tabla_dispositivos.heading(col, text=titulos[col])
+            self.tabla_dispositivos.column(col, width=anchos[col], anchor="w")
+        self.tabla_dispositivos.grid(row=1, column=0, sticky="nsew", padx=8, pady=(0, 8))
+        self.tabla_dispositivos.bind("<<TreeviewSelect>>", self._seleccionar_dispositivo)
+
+    def _texto_estado(self, health=None, error=""):
+        config = ConnectionConfigService.load()
+        session = CentralSession.status()
+        lineas = [
+            f"Modo configurado: {config.display_mode}",
+            f"API: {config.api_url}",
+            f"Tiempo de espera: {config.timeout_seconds} segundos",
+            f"Código de dispositivo: {config.device_code}",
+            f"Nombre de equipo: {config.device_name}",
+            f"Sesión central activa: {'SÍ' if session['active'] else 'NO'}",
+            f"Estado del dispositivo: {session.get('device_status') or 'SIN SESIÓN'}",
+        ]
+        data = health or session.get("health") or {}
+        if data:
+            lineas.extend(
+                [
+                    "",
+                    f"Estado API: {data.get('status', '')}",
+                    f"Versión API: {data.get('api_version', '')}",
+                    f"Base central: {data.get('database', '')}",
+                    f"Motor central: {data.get('database_engine', '')}",
+                    f"Autenticación: {data.get('authentication', '')}",
+                    f"Usuarios centrales: {data.get('central_users', 0)}",
+                    f"Clientes centrales: {data.get('central_clients', 0)}",
+                    f"Proyectos centrales: {data.get('central_projects', 0)}",
+                    f"Colaboradores centrales: {data.get('central_collaborators', 0)}",
+                ]
+            )
+        if error:
+            lineas.extend(["", "ERROR:", error])
+        if config.is_test:
+            lineas.extend(
+                [
+                    "",
+                    "PRUEBA CENTRAL: cinco catálogos adaptados en solo lectura.",
+                    "No existe escritura simultánea en SQLite y API.",
+                ]
+            )
+        elif config.is_remote:
+            lineas.extend(
+                [
+                    "",
+                    "REMOTO: cinco catálogos adaptados leen y escriben solo en la API.",
+                    "Los módulos aún no centralizados están bloqueados.",
+                ]
+            )
+        else:
+            lineas.extend(
+                [
+                    "",
+                    "LOCAL: todos los módulos utilizan SQLite de este equipo.",
+                ]
+            )
+        return "\n".join(lineas)
+
+    def _texto_servidor_local(self):
+        status = LocalServerManager.status()
+        health = status.health or {}
+        config = ConnectionConfigService.load()
+        pg = PostgreSQLLocalManager.status()
+        lineas = [
+            "SERVIDOR CENTRAL LOCAL",
+            "",
+            f"Dependencias API instaladas: {'SÍ' if status.installed else 'NO'}",
+            f"Servidor ejecutándose: {'SÍ' if status.running else 'NO'}",
+            f"PID: {status.pid or '-'}",
+            f"API local: {status.api_url}",
+            f"Modo del escritorio: {config.display_mode}",
+            f"Motor central activo: {status.database_backend.upper()}",
+            f"Base central: {status.database}",
+            f"Base central disponible: {'SÍ' if status.database_ready else 'NO'}",
+            f"Log del servidor: {status.log_file}",
+            "",
+            "POSTGRESQL LOCAL",
+            f"Homebrew disponible: {'SÍ' if pg.brew_available else 'NO'}",
+            f"PostgreSQL 16 instalado: {'SÍ' if pg.installed else 'NO'}",
+            f"Configuración MAININ creada: {'SÍ' if pg.configured else 'NO'}",
+            f"Servicio PostgreSQL activo: {'SÍ' if pg.running else 'NO'}",
+            f"Conexión de aplicación: {'OK' if pg.connection_ok else 'PENDIENTE'}",
+            f"Servidor PostgreSQL: {pg.host}:{pg.port}",
+            f"Base PostgreSQL: {pg.database}",
+            f"Usuario PostgreSQL: {pg.user}",
+            f"Archivo protegido: {pg.env_file}",
+        ]
+        if pg.error:
+            lineas.extend(["Detalle PostgreSQL:", pg.error])
+        if health:
+            lineas.extend(
+                [
+                    "",
+                    "RESPUESTA DE LA API",
+                    f"Estado: {health.get('status', '')}",
+                    f"Versión: {health.get('api_version', '')}",
+                    f"Base: {health.get('database', '')}",
+                    f"Motor: {health.get('database_engine', '')}",
+                    f"Usuarios: {health.get('central_users', 0)}",
+                    f"Clientes: {health.get('central_clients', 0)}",
+                    f"Proyectos: {health.get('central_projects', 0)}",
+                    f"Colaboradores: {health.get('central_collaborators', 0)}",
+                    f"Experiencias: {health.get('central_participations', 0)}",
+                    f"Certificaciones: {health.get('central_certifications', 0)}",
+                ]
+            )
+        elif status.error:
+            lineas.extend(["", "API sin respuesta:", status.error])
+        lineas.extend(
+            [
+                "",
+                "Esta API escucha únicamente en 127.0.0.1.",
+                "PostgreSQL también permanece restringido al servidor local.",
+                "No es accesible desde otras laptops ni desde internet.",
+            ]
+        )
+        return "\n".join(lineas)
+
+    @staticmethod
+    def _set_text(widget, text):
+        widget.configure(state="normal")
+        widget.delete("1.0", "end")
+        widget.insert("1.0", text)
+        widget.configure(state="disabled")
+
+    def _mostrar(self, texto):
+        self._set_text(self.detalle, texto)
+
+    def _mostrar_servidor(self, texto):
+        self._set_text(self.detalle_servidor, texto)
+
+    def _actualizar(self):
+        self._mostrar(self._texto_estado())
+        self._actualizar_servidor_local()
+        if CentralSession.active():
+            self._cargar_dispositivos(silencioso=True)
+
+    def _probar(self):
+        config = ConnectionConfigService.load()
+        if config.is_local:
+            return Mensaje.informacion(
+                "El modo LOCAL no requiere API. Use la pestaña Servidor local para "
+                "preparar una prueba central de solo lectura.",
+                parent=self,
+            )
+        try:
+            health = MaininApiClient(config).health()
+            self._mostrar(self._texto_estado(health=health))
+            Mensaje.exito("La API central respondió correctamente.", parent=self)
+        except Exception as error:
+            self._mostrar(self._texto_estado(error=str(error)))
+            Mensaje.error(str(error), titulo="API no disponible", parent=self)
+
+    def _configurar(self):
+        dialogo = ConfiguracionConexionDialog(self)
+        self.wait_window(dialogo)
+        self._actualizar()
+        if dialogo.changed:
+            Mensaje.informacion(
+                "La configuración fue guardada. Cierre la sesión y vuelva a abrir la "
+                "aplicación para aplicar el nuevo modo sin mezclar fuentes de datos.",
+                titulo="Reinicio requerido",
+                parent=self,
+            )
+
+    def _set_botones_servidor(self, enabled):
+        state = "normal" if enabled else "disabled"
+        for boton in self.botones_servidor:
+            try:
+                boton.configure(state=state)
+            except Exception:
+                pass
+
+    def _run_local_operation(self, label, operation, on_success=None):
+        if self._operacion_local_en_curso:
+            return
+        self._operacion_local_en_curso = True
+        self._set_botones_servidor(False)
+        self._mostrar_servidor(f"{label}...\n\nEspere hasta que finalice la operación.")
+
+        def worker():
+            try:
+                result = operation()
+                error = None
+            except Exception as exc:
+                result = None
+                error = exc
+
+            def finish():
+                self._operacion_local_en_curso = False
+                self._set_botones_servidor(True)
+                if error is not None:
+                    self._actualizar_servidor_local()
+                    Mensaje.error(str(error), titulo=label, parent=self)
+                    return
+                self._actualizar()
+                if on_success is not None:
+                    on_success(result)
+
+            try:
+                if self.winfo_exists():
+                    self.after(0, finish)
+            except Exception:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _preparar_base_prueba(self):
+        def success(result):
+            warnings = len((result or {}).get("migration", {}).get("warnings", []))
+            Mensaje.exito(
+                "La copia central de prueba fue preparada sin modificar la base operativa. "
+                f"Advertencias de migración: {warnings}.",
+                parent=self,
+            )
+
+        self._run_local_operation(
+            "Preparando copia central de prueba",
+            lambda: LocalServerManager.prepare_test_database(reset=True),
+            success,
+        )
+
+    def _iniciar_servidor_local(self):
+        self._run_local_operation(
+            "Iniciando servidor local",
+            LocalServerManager.start,
+            lambda _result: Mensaje.exito(
+                "Servidor local activo en http://127.0.0.1:8765.", parent=self
+            ),
+        )
+
+    def _detener_servidor_local(self):
+        self._run_local_operation(
+            "Deteniendo servidor local",
+            lambda: LocalServerManager.stop(force=True),
+            lambda _result: Mensaje.exito("Servidor local detenido.", parent=self),
+        )
+
+    def _activar_prueba_local(self):
+        status = LocalServerManager.status()
+        if not status.health:
+            return Mensaje.error(
+                "El servidor local no está disponible. Prepare la base e inicie el servidor.",
+                parent=self,
+            )
+        LocalServerManager.activate_test_mode()
+        self._actualizar()
+        Mensaje.informacion(
+            "PRUEBA CENTRAL fue configurado. Cierre sesión y vuelva a ingresar con el "
+            "mismo usuario y contraseña. Los catálogos centralizados serán de solo lectura.",
+            titulo="Reinicio requerido",
+            parent=self,
+        )
+
+    def _volver_local(self):
+        LocalServerManager.activate_local_mode()
+        self._actualizar()
+        Mensaje.informacion(
+            "El modo LOCAL fue restaurado. Cierre sesión y vuelva a ingresar para aplicar el cambio.",
+            titulo="Reinicio requerido",
+            parent=self,
+        )
+
+    def _actualizar_servidor_local(self):
+        try:
+            self._mostrar_servidor(self._texto_servidor_local())
+        except Exception as error:
+            self._mostrar_servidor(f"No fue posible consultar el servidor local.\n\n{error}")
+
+    def _seleccionar_dispositivo(self, _event=None):
+        seleccion = self.tabla_dispositivos.selection()
+        self.dispositivo_seleccionado = seleccion[0] if seleccion else ""
+
+    def _cargar_dispositivos(self, silencioso=False):
+        for item in self.tabla_dispositivos.get_children():
+            self.tabla_dispositivos.delete(item)
+        self.dispositivo_seleccionado = ""
+        try:
+            if not CentralSession.active():
+                raise ValueError("Debe iniciar sesión mediante la API central.")
+            for row in CentralSession.client().list_devices():
+                code = str(row.get("device_code") or "")
+                self.tabla_dispositivos.insert(
+                    "",
+                    "end",
+                    iid=code,
+                    values=(
+                        code,
+                        row.get("name") or "",
+                        row.get("status") or "",
+                        row.get("operating_system") or "",
+                        row.get("app_version") or "",
+                        str(row.get("last_seen_at") or "").replace("T", " "),
+                    ),
+                )
+        except Exception as error:
+            if not silencioso:
+                Mensaje.error(
+                    "No fue posible consultar dispositivos. La operación requiere una "
+                    f"sesión central con permisos administrativos.\n\n{error}",
+                    parent=self,
+                )
+
+    def _cambiar_estado_dispositivo(self, estado):
+        if not self.dispositivo_seleccionado:
+            return Mensaje.seleccion_requerida("dispositivo", parent=self)
+        try:
+            CentralSession.client().update_device_status(
+                self.dispositivo_seleccionado,
+                estado,
+            )
+            self._cargar_dispositivos()
+            Mensaje.exito(
+                f"Dispositivo actualizado a {estado}.",
+                parent=self,
+            )
+        except Exception as error:
+            Mensaje.error(str(error), titulo="Dispositivo no actualizado", parent=self)

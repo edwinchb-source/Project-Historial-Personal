@@ -1,0 +1,175 @@
+const $ = s => document.querySelector(s);
+const state = {access:"",refresh:"",user:null,section:"dashboard",installPrompt:null};
+const sections = {
+  clientes:{title:"Clientes",endpoint:"/api/v1/catalogs/clientes",columns:[["code","Código"],["name","Cliente"],["legal_name","Razón social"],["tax_id","RUC"],["status","Estado"]]},
+  unidades:{title:"Unidades mineras",endpoint:"/api/v1/catalogs/unidades",columns:[["code","Código"],["name","Unidad minera"],["department","Departamento"],["province","Provincia"],["district","Distrito"],["status","Estado"]]},
+  contratos:{title:"Contratos",endpoint:"/api/v1/catalogs/contratos",columns:[["code","Código"],["name","Contrato"],["contract_type","Tipo"],["start_date","Inicio"],["end_date","Fin"],["status","Estado"]]},
+  proyectos:{title:"Proyectos",endpoint:"/api/v1/projects",columns:[["code","Código"],["name","Proyecto"],["unit_name","Unidad"],["contract_name","Contrato"],["start_date","Inicio"],["status","Estado"]]},
+  colaboradores:{title:"Colaboradores",endpoint:"/api/v1/collaborators",columns:[["dni","DNI"],["full_name","Colaborador"],["email","Correo"],["phone","Teléfono"],["status","Estado"]]},
+  experiencias:{title:"Experiencias",endpoint:"/api/v1/participations",columns:[["dni","DNI"],["collaborator","Colaborador"],["project","Proyecto"],["position","Cargo"],["start_date","Inicio"],["end_date","Fin"],["days_worked","Días"],["performance","Desempeño"],["status","Estado"]]}
+};
+const isAdmin = () => String(state.user?.rol||"").toUpperCase().includes("ADMIN");
+function deviceCode(){
+  let code=localStorage.getItem("mainin_web_device");
+  if(!code){code="MAININ-WEB-"+crypto.randomUUID().replaceAll("-","").toUpperCase();localStorage.setItem("mainin_web_device",code)}
+  return code;
+}
+async function request(url,options={}){
+  const headers={"Content-Type":"application/json",...(options.headers||{})};
+  if(state.access)headers.Authorization=`Bearer ${state.access}`;
+  const response=await fetch(url,{...options,headers});
+  if(response.status===401&&state.refresh&&!options._retry){
+    const renewed=await fetch("/api/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:state.refresh})});
+    if(renewed.ok){state.access=(await renewed.json()).access_token;return request(url,{...options,_retry:true})}
+    logout(false);
+  }
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(typeof body.detail==="string"?body.detail:"No fue posible completar la operación.");
+  return body;
+}
+function toast(message,error=false){const t=$("#toast");t.textContent=message;t.className=`toast show${error?" error":""}`;clearTimeout(t._timer);t._timer=setTimeout(()=>t.className="toast",3500)}
+async function health(){
+  const box=$(".connection");
+  try{const h=await fetch("/api/v1/health").then(r=>r.json());box.className="connection online";$("#connectionText").textContent=`Servidor central conectado · ${h.database_engine||"PostgreSQL"}`}
+  catch{box.className="connection offline";$("#connectionText").textContent="Servidor central no disponible"}
+}
+$("#loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();const button=$("#loginButton");button.disabled=true;button.textContent="Ingresando…";
+  try{
+    const data=await request("/api/v1/auth/login",{method:"POST",body:JSON.stringify({
+      username:$("#username").value.trim(),password:$("#password").value,
+      device:{code:deviceCode(),name:navigator.userAgentData?.platform||"Navegador web",operating_system:navigator.userAgent,app_version:"Web/PWA 4.1"}
+    })});
+    state.access=data.access_token;state.refresh=data.refresh_token;state.user=data.user;
+    sessionStorage.setItem("mainin_session",JSON.stringify({access:state.access,refresh:state.refresh,user:state.user}));enterApp();
+  }catch(err){toast(err.message,true)}
+  finally{button.disabled=false;button.textContent="Ingresar"}
+});
+function enterApp(){
+  $("#loginView").classList.add("hidden");$("#appView").classList.remove("hidden");
+  $("#userName").textContent=[state.user?.nombres,state.user?.apellidos].filter(Boolean).join(" ")||state.user?.usuario||"Usuario";
+  $("#userRole").textContent=state.user?.rol||"";
+  document.querySelectorAll("[data-admin-only]").forEach(el=>el.classList.toggle("hidden",!isAdmin()));renderDashboard();
+}
+async function logout(remote=true){
+  if(remote&&state.refresh){try{await request("/api/v1/auth/logout",{method:"POST",body:JSON.stringify({refresh_token:state.refresh})})}catch{}}
+  state.access="";state.refresh="";state.user=null;sessionStorage.removeItem("mainin_session");
+  $("#appView").classList.add("hidden");$("#loginView").classList.remove("hidden");$("#password").value="";
+}
+$("#logoutButton").addEventListener("click",()=>logout());
+$("#menuButton").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
+$("#nav").addEventListener("click",e=>{
+  const b=e.target.closest("[data-section]");if(!b)return;
+  document.querySelectorAll("#nav button").forEach(x=>x.classList.remove("active"));b.classList.add("active");
+  $("#sidebar").classList.remove("open");state.section=b.dataset.section;
+  if(state.section==="dashboard")renderDashboard();else if(state.section==="dispositivos")renderDevices();else renderList(state.section);
+});
+async function renderDashboard(){
+  $("#pageTitle").textContent="Panel general";$("#content").innerHTML='<div class="loading">Consultando la operación central…</div>';
+  try{
+    const h=await request("/api/v1/health");
+    $("#content").innerHTML=`<div class="hero"><h3>Base histórica de personal</h3><p>Información centralizada para consultas, asignación de cuadrillas y seguimiento de experiencia.</p></div><div class="cards">${metric("Clientes",h.central_clients)}${metric("Proyectos",h.central_projects)}${metric("Colaboradores",h.central_collaborators)}${metric("Experiencias",h.central_participations)}${metric("Certificaciones",h.central_certifications)}${metric("Equipos técnicos",h.central_equipment)}${metric("Actividades técnicas",h.central_technical_activities)}${metric("Estado",h.status==="ok"?"Conectado":"Revisar")}</div>`;
+  }catch(err){$("#content").innerHTML=`<div class="empty">${escapeHtml(err.message)}</div>`}
+}
+const metric=(label,value)=>`<article class="card"><small>${label}</small><div class="metric">${value??0}</div></article>`;
+async function renderList(key,q=""){
+  const s=sections[key];$("#pageTitle").textContent=s.title;
+  const add=key==="experiencias"&&isAdmin()?'<button id="newButton" class="primary">Nueva experiencia</button>':"";
+  $("#content").innerHTML=`<div class="toolbar"><input id="search" placeholder="Buscar por código, nombre o DNI" value="${escapeHtml(q)}"><button id="searchButton" class="secondary">Buscar</button><button id="refreshButton" class="secondary">Actualizar</button>${add}</div><div id="tableHost" class="table-card"><div class="loading">Cargando registros…</div></div>`;
+  $("#searchButton").onclick=()=>renderList(key,$("#search").value.trim());$("#refreshButton").onclick=()=>renderList(key,$("#search").value.trim());
+  $("#search").onkeydown=e=>{if(e.key==="Enter")renderList(key,e.target.value.trim())};
+  if($("#newButton"))$("#newButton").onclick=()=>openExperience();
+  try{
+    const rows=await request(`${s.endpoint}?q=${encodeURIComponent(q)}`);
+    const actions=key==="experiencias"&&isAdmin()?r=>`<button class="secondary" data-edit-experience="${r.id_participation}">Editar</button>`:null;
+    $("#tableHost").innerHTML=table(rows,s.columns,actions);
+    document.querySelectorAll("[data-edit-experience]").forEach(b=>b.onclick=()=>openExperience(Number(b.dataset.editExperience)));
+  }catch(err){$("#tableHost").innerHTML=`<div class="empty">${escapeHtml(err.message)}</div>`}
+}
+function table(rows,columns,actions=null){
+  if(!rows.length)return '<div class="empty">No se encontraron registros.</div>';
+  return `<table><thead><tr>${columns.map(c=>`<th>${c[1]}</th>`).join("")}${actions?"<th>Acciones</th>":""}</tr></thead><tbody>${rows.map(r=>`<tr>${columns.map(c=>`<td>${cell(r,c[0])}</td>`).join("")}${actions?`<td class="actions">${actions(r)}</td>`:""}</tr>`).join("")}</tbody></table>`;
+}
+function cell(row,key){
+  let value=row[key];if(key==="full_name"&&!value)value=[row.first_names,row.paternal_last_name,row.maternal_last_name].filter(Boolean).join(" ");
+  if(key==="status"){const v=String(value||""),css=v==="PENDIENTE"?" pending":v==="BLOQUEADO"?" blocked":"";return `<span class="badge${css}">${escapeHtml(v)}</span>`}
+  if(key==="created_at"||key==="last_seen_at")return value?new Date(value).toLocaleString("es-PE"):"";
+  return escapeHtml(value??"");
+}
+async function optionList(endpoint,idKey,label){
+  const rows=await request(endpoint);return rows.map(r=>`<option value="${r[idKey]}">${escapeHtml(label(r))}</option>`).join("");
+}
+async function openExperience(id=null){
+  try{
+    const [collaborators,projects,positions,current]=await Promise.all([
+      optionList("/api/v1/collaborators","id_collaborator",r=>`${r.dni} · ${r.full_name||[r.paternal_last_name,r.maternal_last_name,r.first_names].filter(Boolean).join(" ")}`),
+      optionList("/api/v1/projects","id_project",r=>r.name),
+      optionList("/api/v1/catalogs/cargos","id_position",r=>r.name),
+      id?request(`/api/v1/participations/${id}`):Promise.resolve({})
+    ]);
+    openModal(id?"Editar experiencia":"Nueva experiencia",`<div class="form-grid">
+      ${selectField("id_collaborator","Colaborador",collaborators,current.id_collaborator,true)}
+      ${selectField("id_project","Proyecto",projects,current.id_project,true)}
+      ${selectField("id_position","Cargo",positions,current.id_position,true)}
+      ${inputField("start_date","Fecha de inicio","date",current.start_date,true)}
+      ${inputField("end_date","Fecha de fin","date",current.end_date)}
+      ${inputField("days_worked","Días trabajados","number",current.days_worked)}
+      ${inputField("shift","Turno","text",current.shift)}
+      ${inputField("supervisor","Supervisor","text",current.supervisor)}
+      ${selectField("performance","Desempeño",'<option value="BUENO">BUENO</option><option value="REGULAR">REGULAR</option><option value="DEFICIENTE">DEFICIENTE</option>',current.performance)}
+      ${selectField("status","Estado",'<option value="ACTIVO">ACTIVO</option><option value="INACTIVO">INACTIVO</option>',current.status||"ACTIVO",true)}
+      ${inputField("planner","Planificador","text",current.planner)}
+      ${inputField("resident","Residente","text",current.resident)}
+      ${inputField("technical_rating","Calificación técnica (0–100)","number",current.technical_rating)}
+      ${inputField("safety_rating","Calificación seguridad (0–100)","number",current.safety_rating)}
+      ${inputField("discipline_rating","Calificación disciplina (0–100)","number",current.discipline_rating)}
+      ${selectField("recommended","Recomendado",'<option value="SI">SÍ</option><option value="NO">NO</option>',current.recommended)}
+      ${textareaField("imported_activity","Actividad realizada",current.imported_activity)}
+      ${textareaField("observations","Observaciones",current.observations)}
+      ${textareaField("exit_reason","Motivo de salida",current.exit_reason)}
+      <label class="wide"><span><input id="allow_overlap" type="checkbox" style="width:auto"> Autorizar superposición de fechas</span><small class="help">Úsalo solo cuando ambas experiencias ocurrieron realmente en el mismo periodo.</small></label>
+      </div><div class="form-actions"><button type="button" class="secondary" data-close-modal>Cancelar</button><button class="primary" type="submit">Guardar experiencia</button></div>`,
+      async form=>{
+        const payload=Object.fromEntries(new FormData(form).entries());
+        ["days_worked","technical_rating","safety_rating","discipline_rating"].forEach(k=>payload[k]=payload[k]===""?null:Number(payload[k]));
+        ["id_collaborator","id_project","id_position"].forEach(k=>payload[k]=Number(payload[k]));
+        payload.allow_overlap=$("#allow_overlap").checked;
+        await request(id?`/api/v1/participations/${id}`:"/api/v1/participations",{method:id?"PATCH":"POST",body:JSON.stringify(payload)});
+        closeModal();toast(id?"Experiencia actualizada.":"Experiencia registrada.");renderList("experiencias");
+      });
+    document.querySelectorAll("#modalForm select[data-value]").forEach(s=>s.value=String(s.dataset.value||""));
+  }catch(err){toast(err.message,true)}
+}
+async function renderDevices(){
+  $("#pageTitle").textContent="Administración · Dispositivos";
+  $("#content").innerHTML='<div class="toolbar"><button id="refreshDevices" class="secondary">Actualizar</button></div><div id="tableHost" class="table-card"><div class="loading">Consultando dispositivos…</div></div>';
+  $("#refreshDevices").onclick=renderDevices;
+  try{
+    const rows=await request("/api/v1/devices");
+    const columns=[["name","Dispositivo"],["app_version","Versión"],["operating_system","Sistema / navegador"],["status","Estado"],["created_at","Registrado"],["last_seen_at","Último acceso"]];
+    $("#tableHost").innerHTML=table(rows,columns,r=>`${r.status!=="AUTORIZADO"?`<button class="secondary" data-device="${escapeHtml(r.device_code)}" data-status="AUTORIZADO">Autorizar</button>`:""}${r.status!=="PENDIENTE"?`<button class="secondary" data-device="${escapeHtml(r.device_code)}" data-status="PENDIENTE">Pendiente</button>`:""}${r.status!=="BLOQUEADO"?`<button class="danger" data-device="${escapeHtml(r.device_code)}" data-status="BLOQUEADO">Bloquear</button>`:""}`);
+    document.querySelectorAll("[data-device]").forEach(b=>b.onclick=()=>changeDevice(b.dataset.device,b.dataset.status));
+  }catch(err){$("#tableHost").innerHTML=`<div class="empty">${escapeHtml(err.message)}</div>`}
+}
+async function changeDevice(code,status){
+  const action=status==="AUTORIZADO"?"autorizar":status==="BLOQUEADO"?"bloquear":"marcar como pendiente";
+  if(!confirm(`¿Deseas ${action} este dispositivo?`))return;
+  try{await request(`/api/v1/devices/${encodeURIComponent(code)}`,{method:"PATCH",body:JSON.stringify({status})});toast("Estado del dispositivo actualizado.");renderDevices()}
+  catch(err){toast(err.message,true)}
+}
+const inputField=(name,label,type="text",value="",required=false)=>`<label>${label}<input name="${name}" type="${type}" value="${escapeHtml(value??"")}" ${required?"required":""}></label>`;
+const selectField=(name,label,content,value="",required=false)=>`<label>${label}<select name="${name}" data-value="${escapeHtml(value??"")}" ${required?"required":""}><option value="">Seleccione</option>${content}</select></label>`;
+const textareaField=(name,label,value="")=>`<label class="wide">${label}<textarea name="${name}">${escapeHtml(value??"")}</textarea></label>`;
+function openModal(title,html,onSubmit){
+  $("#modalTitle").textContent=title;$("#modalForm").innerHTML=html;$("#modal").classList.remove("hidden");
+  document.querySelectorAll("[data-close-modal]").forEach(b=>b.onclick=closeModal);
+  $("#modalForm").onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;const old=button.textContent;button.textContent="Guardando…";try{await onSubmit(e.currentTarget)}catch(err){toast(err.message,true);button.disabled=false;button.textContent=old}};
+}
+function closeModal(){$("#modal").classList.add("hidden");$("#modalForm").innerHTML=""}
+$("#modalClose").onclick=closeModal;$("#modal").addEventListener("click",e=>{if(e.target===$("#modal"))closeModal()});
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]))}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.installPrompt=e;$("#installButton").classList.remove("hidden")});
+$("#installButton").addEventListener("click",async()=>{if(!state.installPrompt)return;state.installPrompt.prompt();await state.installPrompt.userChoice;state.installPrompt=null;$("#installButton").classList.add("hidden")});
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js"));
+try{const saved=JSON.parse(sessionStorage.getItem("mainin_session"));if(saved?.access){Object.assign(state,saved);enterApp()}}catch{}
+health();

@@ -1,0 +1,7 @@
+ARQUITECTURA_CENTRAL_3_0_ETAPA_8.md
+scripts/actualizar_etapa8_postgresql_macos.sh
+scripts/verificar_arquitectura_central_etapa8.py
+server/backup_service.py
+server/snapshot_service.py
+services/central_mirror.py
+tests/test_arquitectura_central_3_0_etapa_8.py

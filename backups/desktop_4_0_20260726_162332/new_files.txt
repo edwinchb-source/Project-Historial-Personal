@@ -1,0 +1,11 @@
+DESKTOP_4_0.md
+INSTALAR_WINDOWS.bat
+services/desktop_plan_adapter.py
+services/management_report_service.py
+tests/test_desktop_4_0.py
+tests/test_despliegue_limpio_3_8_4.py
+tests/test_ssl_windows_3_8_4.py
+views/disponibilidad.py
+views/habilitaciones.py
+views/planes_guardados.py
+views/reportes_gerenciales.py

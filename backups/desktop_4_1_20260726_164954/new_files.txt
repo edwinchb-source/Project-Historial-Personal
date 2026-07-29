@@ -1,0 +1,9 @@
+DESKTOP_4_1_DISTRIBUCION.md
+packaging/INSTALAR_MAININ_WORKFORCE_PLANNER.bat
+packaging/LEEME_WINDOWS.txt
+packaging/instalar_windows.ps1
+packaging/mainin_workforce_planner.iss
+packaging/version_info.txt
+scripts/generar_manifiesto_release.py
+services/release_diagnostics.py
+tests/test_desktop_4_1_distribucion.py

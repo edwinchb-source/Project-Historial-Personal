@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#082f49">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Workforce Planner">
+  <title>Workforce Planner</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/web/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/web/styles.css">
+</head>
+<body>
+  <div id="toast" class="toast" role="status"></div>
+
+  <main id="loginView" class="login-shell">
+    <section class="login-card">
+      <div class="brand-mark">W</div>
+      <h1>Workforce Planner</h1>
+      <p class="philosophy" aria-label="Filosofía del área">Empujar <span>·</span> Sostener <span>·</span> Mantener</p>
+      <p class="muted">Consulta personal, proyectos y experiencia histórica desde donde estés.</p>
+      <form id="loginForm">
+        <label>Usuario<input id="username" autocomplete="username" required></label>
+        <label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
+        <button id="loginButton" class="primary" type="submit">Ingresar</button>
+      </form>
+      <div class="connection"><span id="connectionDot"></span><span id="connectionText">Comprobando servidor…</span></div>
+      <p class="version">Web/PWA 1.0 · Base central 3.0</p>
+    </section>
+  </main>
+
+  <div id="appView" class="app-shell hidden">
+    <aside id="sidebar">
+      <div class="side-brand"><span class="mini-mark">W</span><div><strong>Workforce</strong><small>Planner</small></div></div>
+      <nav id="nav">
+        <button data-section="dashboard" class="active">Panel general</button>
+        <button data-section="clientes">Clientes</button>
+        <button data-section="unidades">Unidades mineras</button>
+        <button data-section="contratos">Contratos</button>
+        <button data-section="proyectos">Proyectos</button>
+        <button data-section="colaboradores">Colaboradores</button>
+      </nav>
+      <p class="side-philosophy">Empujar <span>·</span> Sostener <span>·</span> Mantener</p>
+      <button id="installButton" class="install hidden">Instalar aplicación</button>
+      <button id="logoutButton" class="logout">Cerrar sesión</button>
+    </aside>
+    <div class="workspace">
+      <header>
+        <button id="menuButton" class="menu-button" aria-label="Abrir menú">☰</button>
+        <div><p class="eyebrow">OPERACIONES</p><h2 id="pageTitle">Panel general</h2></div>
+        <div class="user"><span id="userName"></span><small id="userRole"></small></div>
+      </header>
+      <section id="content" class="content"></section>
+    </div>
+  </div>
+  <script src="/web/app.js" defer></script>
+</body>
+</html>

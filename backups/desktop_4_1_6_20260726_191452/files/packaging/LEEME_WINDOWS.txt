@@ -1,0 +1,22 @@
+WORKFORCE PLANNER - DESKTOP 4.1.6
+=================================
+
+1. Descomprima completamente el paquete.
+2. Cierre Workforce Planner si está abierto.
+3. Ejecute INSTALAR_WORKFORCE_PLANNER.bat.
+4. Ingrese la URL HTTPS del servidor central o presione Enter para conservar
+   la configuración existente.
+5. Abra la aplicación desde el acceso directo del escritorio.
+
+La aplicación se instala para el usuario actual y no requiere permisos de
+administrador. La configuración, identidad del equipo, respaldos, exportaciones
+y registros se conservan en:
+
+%APPDATA%\MAININ Workforce Planner
+
+El programa se instala en:
+
+%LOCALAPPDATA%\Programs\Workforce Planner
+
+La primera conexión de un equipo nuevo puede quedar pendiente de autorización
+del administrador. Esto es parte del control de dispositivos.

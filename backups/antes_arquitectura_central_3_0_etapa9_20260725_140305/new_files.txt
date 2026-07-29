@@ -1,0 +1,4 @@
+tests/test_arquitectura_central_3_0_etapa_9.py
+scripts/actualizar_etapa9_postgresql_macos.sh
+scripts/verificar_arquitectura_central_etapa9.py
+ARQUITECTURA_CENTRAL_3_0_ETAPA_9.md

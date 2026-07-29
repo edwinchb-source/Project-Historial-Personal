@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from typing import List
+
+from pydantic import BaseModel, Field, field_validator
+
+
+class DeviceInfo(BaseModel):
+    code: str = Field(min_length=8, max_length=80)
+    name: str = Field(default="Equipo sin nombre", max_length=160)
+    operating_system: str = Field(default="", max_length=160)
+    app_version: str = Field(default="", max_length=40)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=256)
+    device: DeviceInfo
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    expires_in_seconds: int
+    user: dict
+    device_status: str
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str
+
+
+class DeviceStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(AUTORIZADO|BLOQUEADO|PENDIENTE)$")
+
+
+class UserInfo(BaseModel):
+    idUsuario: int
+    usuario: str
+    nombres: str
+    apellidos: str
+    rol: str
+    permisos: List[str]
+
+
+class _EstadoMixin(BaseModel):
+    status: str = Field(default="ACTIVO", max_length=20)
+
+    @field_validator("status")
+    @classmethod
+    def validar_estado(cls, value: str) -> str:
+        text = str(value or "ACTIVO").strip().upper()
+        if text not in {"ACTIVO", "INACTIVO"}:
+            raise ValueError("El estado debe ser ACTIVO o INACTIVO.")
+        return text
+
+
+class ClientPayload(_EstadoMixin):
+    code: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=200)
+    legal_name: str = Field(default="", max_length=240)
+    tax_id: str = Field(default="", max_length=20)
+
+
+class MiningUnitPayload(_EstadoMixin):
+    id_client: int = Field(gt=0)
+    code: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=200)
+    department: str = Field(default="", max_length=120)
+    province: str = Field(default="", max_length=120)
+    district: str = Field(default="", max_length=120)
+
+
+class ContractPayload(_EstadoMixin):
+    id_client: int = Field(gt=0)
+    code: str = Field(min_length=1, max_length=80)
+    name: str = Field(min_length=1, max_length=240)
+    contract_type: str = Field(default="", max_length=120)
+    start_date: str = Field(default="", max_length=20)
+    end_date: str = Field(default="", max_length=20)
+
+
+class SpecialtyPayload(_EstadoMixin):
+    code: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=4000)
+
+
+class PositionPayload(_EstadoMixin):
+    id_specialty: int = Field(gt=0)
+    code: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=200)
+    category: str = Field(default="", max_length=80)
+    description: str = Field(default="", max_length=4000)
+
+
+class CentralUserStatusPayload(BaseModel):
+    status: str = Field(pattern="^(ACTIVO|INACTIVO)$")

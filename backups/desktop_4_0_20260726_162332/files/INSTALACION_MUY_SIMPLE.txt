@@ -1,0 +1,17 @@
+INSTALACIÓN DEL MÓDULO DE IMPORTACIÓN
+
+Esta carpeta ya contiene el módulo integrado. No debes copiar archivos uno por uno.
+
+1. Cierra la aplicación.
+2. En Finder, abre la carpeta exterior Project-Historial-Personal.
+3. La carpeta actual de trabajo se llama "Proyecto Historial Personal".
+4. Renómbrala como "Proyecto Historial Personal - RESPALDO".
+5. Copia esta carpeta "Proyecto Historial Personal - Con Importacion" dentro de la carpeta exterior Project-Historial-Personal.
+6. Puedes dejar este nombre o renombrarla como "Proyecto Historial Personal".
+7. Abre Terminal en la carpeta nueva.
+8. Ejecuta: source ../.venv/bin/activate
+9. Ejecuta: pip install -r requirements.txt
+10. Ejecuta: python3 app_desktop.py
+11. En el menú debe aparecer "Importación Excel".
+
+No elimines la carpeta de respaldo hasta terminar todas las pruebas.

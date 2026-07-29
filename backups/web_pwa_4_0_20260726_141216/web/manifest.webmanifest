@@ -1,0 +1,14 @@
+{
+  "name": "Workforce Planner",
+  "short_name": "Workforce",
+  "description": "Consulta y gestión de personal, proyectos y experiencia histórica desde donde estés. Empujar, sostener y mantener.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f5f7",
+  "theme_color": "#082f49",
+  "lang": "es-PE",
+  "icons": [
+    {"src": "/web/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}
