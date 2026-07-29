@@ -94,9 +94,14 @@ class Desktop415DistributionTests(unittest.TestCase):
         version_info = (
             root / "packaging" / "version_info.txt"
         ).read_text(encoding="utf-8")
-        distribution_requirements = (
-            root / "requirements-distribution.txt"
-        ).read_text(encoding="utf-8")
+        # El pin de truststore vive en requirements.txt (es un import de
+        # ejecución, no solo de empaquetado). requirements-distribution.txt lo
+        # arrastra con "-r requirements.txt", así que el contrato de
+        # distribución se valida sobre la unión de ambos archivos.
+        distribution_requirements = "\n".join(
+            (root / nombre).read_text(encoding="utf-8")
+            for nombre in ("requirements-distribution.txt", "requirements.txt")
+        )
 
         self.assertIn("generar_manifiesto_release.py", mac)
         self.assertIn("hdiutil verify", mac)

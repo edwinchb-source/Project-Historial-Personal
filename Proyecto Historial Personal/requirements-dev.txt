@@ -1,0 +1,9 @@
+# Entorno de desarrollo: ejecuta la aplicación de escritorio, el servidor
+# central y la suite de pruebas en un mismo intérprete.
+#
+#   python -m venv .venv
+#   .venv/bin/pip install -r requirements-dev.txt
+#   .venv/bin/python -m pytest
+-r requirements.txt
+-r requirements-server.txt
+pytest>=8,<10

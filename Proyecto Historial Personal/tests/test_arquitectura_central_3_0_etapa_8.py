@@ -8,7 +8,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from config.version import CENTRAL_ARCHITECTURE_VERSION, DISPLAY_VERSION, VERSION
+from config.version import (
+    API_APP_VERSION,
+    CENTRAL_ARCHITECTURE_VERSION,
+    DISPLAY_VERSION,
+    VERSION,
+)
 from services.central_session import CentralSession
 from services.password_service import PasswordService
 
@@ -297,7 +302,7 @@ class ArquitecturaCentralEtapa8ServerTests(unittest.TestCase):
         with TestClient(create_app(settings)) as client:
             login = client.post("/api/v1/auth/login", json={
                 "username": "admin", "password": "ClaveSegura123",
-                "device": {"code": "DEVICE-STAGE8", "name": "Test", "operating_system": "test", "app_version": DISPLAY_VERSION},
+                "device": {"code": "DEVICE-STAGE8", "name": "Test", "operating_system": "test", "app_version": API_APP_VERSION},
             })
             self.assertEqual(login.status_code, 200, login.text)
             headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
